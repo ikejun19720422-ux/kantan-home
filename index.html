@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="かんたんホーム">
+<meta name="theme-color" content="#f2f2f7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>かんたんホーム</title>
+<style>
+  :root { --s: 1; --bg: #f2f2f7; --card: #fff; --text: #111; --sub: #555; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .screen { display: none; min-height: 100%; padding: 14px 16px 30px; }
+  .screen.active { display: block; }
+  .f20 { font-size: calc(20px * var(--s)); } .f24 { font-size: calc(24px * var(--s)); }
+  .f28 { font-size: calc(28px * var(--s)); } .f32 { font-size: calc(32px * var(--s)); }
+  .bold { font-weight: 800; } .sub { color: var(--sub); }
+  .card { background: var(--card); border-radius: 24px; padding: 16px; margin-bottom: 14px; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  .press:active { transform: scale(.96); opacity: .85; }
+  a { color: inherit; text-decoration: none; }
+
+  /* ホーム */
+  #clock { text-align: center; padding: 10px 0 14px; }
+  #clock .time { font-size: calc(88px * var(--s)); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.05; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .tile { border-radius: 24px; min-height: 160px; color: #fff; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 6px; font-weight: 800; font-size: calc(32px * var(--s)); }
+  .tile .ic { font-size: 56px; line-height: 1; }
+  .green { background: linear-gradient(#34c759, #24a148); } .blue { background: linear-gradient(#2f8cff, #0a64d8); }
+  .orange { background: linear-gradient(#ff9f0a, #e8820c); } .purple { background: linear-gradient(#af52de, #8a35b8); }
+  .red { background: linear-gradient(#ff453a, #d70015); } .teal { background: linear-gradient(#30b0c7, #1b8ca0); }
+  .indigo { background: linear-gradient(#5e5ce6, #3d3bbf); } .gray { background: #8e8e93; }
+  .wide { width: 100%; min-height: 100px; border-radius: 24px; color: #fff; font-weight: 800;
+    font-size: calc(30px * var(--s)); display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 14px; }
+  .wide .ic { font-size: 40px; }
+  .med { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #eee; }
+  .med:first-of-type { border-top: 0; }
+  .med .t { flex: 1; font-size: calc(26px * var(--s)); font-weight: 700; }
+  .med button { min-width: 120px; min-height: 64px; border-radius: 16px; font-size: calc(24px * var(--s)); font-weight: 800; }
+  .med .todo { background: #ff9f0a; color: #fff; } .med .done { background: #e5e5ea; color: #34a853; }
+
+  /* ヘッダー */
+  .head { display: flex; align-items: center; gap: 14px; min-height: 64px; margin-bottom: 14px; }
+  .head h1 { margin: 0; font-size: calc(30px * var(--s)); }
+  .back { flex-shrink: 0; background: #e5e5ea; border-radius: 999px; padding: 12px 20px;
+    font-size: calc(24px * var(--s)); font-weight: 800; }
+
+  /* でんわ */
+  .person { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+  .avatar { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; background: #d7f5df;
+    display: flex; align-items: center; justify-content: center; font-size: 38px; font-weight: 800; flex-shrink: 0; }
+  .row2 { display: flex; gap: 12px; }
+  .btn { flex: 1; min-height: 72px; border-radius: 18px; color: #fff; font-weight: 800; font-size: calc(26px * var(--s));
+    display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+  /* ゲーム */
+  .game { display: flex; align-items: center; gap: 16px; min-height: 100px; width: 100%; text-align: left; }
+  .game .em { font-size: 56px; } .game .nm { flex: 1; font-size: calc(28px * var(--s)); font-weight: 800; }
+  .memgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0; }
+  .mc { height: 110px; border-radius: 16px; background: #2f8cff; color: #fff; font-size: 54px;
+    display: flex; align-items: center; justify-content: center; font-weight: 800; }
+  .mc.up { background: #fff; } .mc.ok { background: #fff; opacity: .45; }
+
+  /* ライト・ルーペ */
+  .bigcircle { width: 280px; height: 280px; border-radius: 50%; margin: 30px auto; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; font-size: calc(44px * var(--s)); font-weight: 900; color: #fff; }
+  #screenlight { position: fixed; inset: 0; background: #fff; display: none; z-index: 50; align-items: flex-end; justify-content: center; padding-bottom: 60px; }
+  #screenlight.on { display: flex; }
+  #magbox { position: relative; width: 100%; height: 58vh; overflow: hidden; border-radius: 20px; background: #000; }
+  #magvideo { width: 100%; height: 100%; object-fit: cover; transform-origin: center; }
+
+  /* モーダル */
+  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; z-index: 100; align-items: center; justify-content: center; padding: 20px; }
+  #modal.on { display: flex; }
+  #modal .box { background: #fff; border-radius: 28px; padding: 26px; width: 100%; max-width: 420px; text-align: center; }
+
+  /* 管理画面（ふつうの大きさ） */
+  .admin { font-size: 16px; -webkit-user-select: text; user-select: text; }
+  .admin h2 { font-size: 18px; margin: 22px 0 8px; }
+  .admin .card { padding: 12px; border-radius: 14px; }
+  .admin input[type=text], .admin input[type=tel], .admin input[type=time], .admin select, .admin textarea {
+    font-size: 16px; padding: 8px; border: 1px solid #ccc; border-radius: 8px; width: 100%; background: #fff; }
+  .admin .line { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  .admin .sbtn { background: #e5e5ea; border-radius: 8px; padding: 8px 12px; font-size: 15px; white-space: nowrap; }
+  .admin .pbtn { background: #0a64d8; color: #fff; border-radius: 10px; padding: 10px 14px; font-size: 16px; }
+  .admin .del { background: #ffe0de; color: #c00; }
+  .admin .note { color: #666; font-size: 14px; line-height: 1.5; }
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 360px; margin: 20px auto; }
+  .keypad button { min-height: 72px; border-radius: 16px; background: #e5e5ea; font-size: 30px; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<!-- ホーム -->
+<section class="screen active" id="home">
+  <div class="card" id="clock">
+    <div class="f24 sub bold" id="greet"></div>
+    <div class="time" id="time"></div>
+    <div class="f28 bold" id="date"></div>
+  </div>
+  <div class="card" id="medcard" hidden>
+    <div class="f24 bold">💊 きょうのおくすり</div>
+    <div id="medlist"></div>
+  </div>
+  <div class="grid">
+    <button class="tile green press" data-go="contacts"><span class="ic">📞</span>でんわ</button>
+    <button class="tile blue press" data-go="games"><span class="ic">🎮</span>ゲーム</button>
+    <button class="tile orange press" data-go="light"><span class="ic">🔦</span>ライト</button>
+    <button class="tile purple press" data-go="magnifier"><span class="ic">🔍</span>ルーペ</button>
+  </div>
+  <button class="wide red press" data-go="help"><span class="ic">🙋</span>こまったとき</button>
+</section>
+
+<!-- でんわ -->
+<section class="screen" id="contacts">
+  <div class="head"><button class="back press">‹ もどる</button><h1>でんわ</h1></div>
+  <div id="contactlist"></div>
+</section>
+
+<!-- ゲーム -->
+<section class="screen" id="games">
+  <div class="head"><button class="back press">‹ もどる</button><h1>ゲーム</h1></div>
+  <div id="gamelist"></div>
+</section>
+
+<section class="screen" id="memory" data-parent="games">
+  <div class="head"><button class="back press">‹ もどる</button><h1>絵合わせ</h1></div>
+  <div class="f24 bold" style="text-align:center">おなじ絵を2まい さがしてね</div>
+  <div class="memgrid" id="memgrid"></div>
+  <div class="f24" style="text-align:center" id="memtries"></div>
+</section>
+
+<!-- ライト -->
+<section class="screen" id="light">
+  <div class="head"><button class="back press">‹ もどる</button><h1>ライト</h1></div>
+  <button class="bigcircle gray press" id="lightbtn"><span style="font-size:90px">🔦</span><span id="lightlabel">つける</span></button>
+  <div class="f20 sub" style="text-align:center" id="lightnote"></div>
+</section>
+<div id="screenlight"><button class="btn gray press" style="max-width:300px" id="screenlightoff">けす</button></div>
+
+<!-- ルーペ -->
+<section class="screen" id="magnifier">
+  <div class="head"><button class="back press">‹ もどる</button><h1>ルーペ</h1></div>
+  <div id="magbox"><video id="magvideo" playsinline muted autoplay></video></div>
+  <div class="f28 bold" style="text-align:center;margin:10px 0" id="magzoom"></div>
+  <div class="row2" style="margin-bottom:12px">
+    <button class="btn gray press" id="magminus">−</button>
+    <button class="btn purple press" id="magplus">＋</button>
+  </div>
+  <div class="row2">
+    <button class="btn blue press" id="magfreeze">止めて見る</button>
+    <button class="btn orange press" id="maglight" hidden>ライト</button>
+  </div>
+  <div class="f20 sub" style="text-align:center;margin-top:10px" id="magnote"></div>
+</section>
+
+<!-- こまったとき -->
+<section class="screen" id="help">
+  <div class="head"><button class="back press">‹ もどる</button><h1>こまったとき</h1></div>
+  <a class="wide green press" id="helpcall"><span class="ic">📞</span><span id="helpname"></span></a>
+  <button class="wide red press" data-emergency="119"><span class="ic">🚑</span>救急車・火事（119）</button>
+  <button class="wide indigo press" data-emergency="110"><span class="ic">🚓</span>警察（110）</button>
+  <div class="card">
+    <div class="f24 bold">わからなくなったら</div>
+    <div class="f20" style="line-height:1.6;margin-top:6px">
+      ・画面のいちばん下から上になぞると、いつもの画面にもどります。<br>
+      ・「かんたんホーム」の絵をおすと、ここにもどれます。
+    </div>
+  </div>
+</section>
+
+<!-- 暗証番号 -->
+<section class="screen" id="pin">
+  <div class="head"><button class="back press">‹ もどる</button><h1>暗証番号</h1></div>
+  <div class="f32" style="text-align:center;letter-spacing:8px" id="pindots"></div>
+  <div class="f20" style="text-align:center;color:#c00;height:28px" id="pinmsg"></div>
+  <div class="keypad" id="keypad"></div>
+</section>
+
+<!-- 管理画面 -->
+<section class="screen admin" id="admin">
+  <div class="head"><button class="back press" style="font-size:18px;padding:8px 14px">‹ 完了</button><h1 style="font-size:22px">管理画面</h1></div>
+  <div id="adminbody"></div>
+</section>
+
+<!-- 確認ダイアログ -->
+<div id="modal"><div class="box">
+  <div class="f28 bold" id="modaltext" style="margin-bottom:22px"></div>
+  <div class="row2"><button class="btn gray press" id="modalno">やめる</button><a class="btn red press" id="modalyes">電話する</a></div>
+</div></div>
+
+<input type="file" id="photoinput" accept="image/*" hidden>
+<input type="file" id="importinput" accept="application/json,.json,.txt" hidden>
+
+<script>
+'use strict';
+// ===== 設定（この端末の中だけに保存。サーバーには送りません） =====
+const KEY = 'kantan.settings.v1';
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
+const DEFAULTS = {
+  contacts: [], games: [],
+  meds: [
+    { id: uid(), label: '朝のおくすり', time: '08:00', enabled: false },
+    { id: uid(), label: '夜のおくすり', time: '19:00', enabled: false },
+  ],
+  helperName: '息子', helperPhone: '', pin: '0000', scale: 1,
+  taken: { date: '', ids: [] },
+};
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) return { ...structuredClone(DEFAULTS), ...s }; } catch (e) {}
+  return structuredClone(DEFAULTS);
+}
+let S = load();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { alert('保存できませんでした（写真が多すぎる可能性があります）'); } applyScale(); }
+function applyScale() { document.documentElement.style.setProperty('--s', S.scale); }
+applyScale();
+
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const telHref = (p) => 'tel:' + String(p).replace(/[^0-9+#*]/g, '');
+const ftHref = (p) => 'facetime:' + String(p).replace(/[^0-9+]/g, '');
+
+// ===== 画面切り替え =====
+let current = 'home';
+const onLeave = { light: () => lightOff(), magnifier: () => magStop() };
+const onEnter = {
+  home: renderHome, contacts: renderContacts, games: renderGames, memory: newGame,
+  light: renderLight, magnifier: magStart, help: renderHelp, pin: pinReset, admin: renderAdmin,
+};
+function go(id) {
+  if (onLeave[current]) onLeave[current]();
+  document.querySelectorAll('.screen').forEach((el) => el.classList.toggle('active', el.id === id));
+  current = id;
+  window.scrollTo(0, 0);
+  if (onEnter[id]) onEnter[id]();
+}
+document.addEventListener('click', (e) => {
+  const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
+  const b = e.target.closest('.back');
+  if (b) { const sec = b.closest('.screen'); return go(sec.dataset.parent || 'home'); }
+});
+// iOSの画面に戻ったら、次に開いた時は必ずホームから
+document.addEventListener('visibilitychange', () => { if (document.hidden && current !== 'admin') go('home'); });
+
+// ===== ホーム =====
+function pad(n) { return String(n).padStart(2, '0'); }
+function todayStr(d = new Date()) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+function tick() {
+  const d = new Date(), h = d.getHours();
+  $('#greet').textContent = h >= 4 && h < 11 ? 'おはようございます' : h >= 11 && h < 17 ? 'こんにちは' : 'こんばんは';
+  $('#time').textContent = `${h}:${pad(d.getMinutes())}`;
+  $('#date').textContent = `${d.getMonth() + 1}月${d.getDate()}日 ${'日月火水木金土'[d.getDay()]}曜日`;
+  if (S.taken.date && S.taken.date !== todayStr()) { S.taken = { date: todayStr(), ids: [] }; save(); renderHome(); }
+}
+setInterval(tick, 1000); tick();
+
+function renderHome() {
+  if (S.taken.date !== todayStr()) S.taken = { date: todayStr(), ids: [] };
+  const meds = S.meds.filter((m) => m.enabled).sort((a, b) => a.time.localeCompare(b.time));
+  $('#medcard').hidden = meds.length === 0;
+  $('#medlist').innerHTML = meds.map((m) => {
+    const done = S.taken.ids.includes(m.id);
+    return `<div class="med"><div class="t">${esc(m.time)}　${esc(m.label)}</div>
+      <button class="${done ? 'done' : 'todo'} press" data-med="${m.id}">${done ? '✓ 飲んだ' : '飲んだ'}</button></div>`;
+  }).join('');
+}
+$('#medlist').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-med]'); if (!b) return;
+  const id = b.dataset.med, i = S.taken.ids.indexOf(id);
+  S.taken.date = todayStr();
+  if (i >= 0) S.taken.ids.splice(i, 1); else S.taken.ids.push(id);
+  save(); renderHome();
+});
+renderHome();
+
+// 時計を3秒長押し → 管理画面
+let lpTimer = null;
+const clock = $('#clock');
+clock.addEventListener('pointerdown', () => { lpTimer = setTimeout(() => go('pin'), 3000); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => clock.addEventListener(ev, () => clearTimeout(lpTimer)));
+clock.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ===== でんわ =====
+function avatar(c) {
+  return c.photo ? `<img class="avatar" src="${c.photo}" alt="">` : `<div class="avatar">${esc((c.name || '?').slice(0, 1))}</div>`;
+}
+function renderContacts() {
+  $('#contactlist').innerHTML = S.contacts.length === 0
+    ? '<div class="card f24" style="text-align:center;line-height:1.6">電話帳がまだ空です。<br>ご家族に登録してもらってください。</div>'
+    : S.contacts.map((c) => `<div class="card">
+        <div class="person">${avatar(c)}<div class="f32 bold">${esc(c.name)}</div></div>
+        <div class="row2">
+          <a class="btn green press" href="${telHref(c.phone)}">📞 電話する</a>
+          ${c.facetime ? `<a class="btn teal press" href="${ftHref(c.phone)}">📹 顔を見て</a>` : ''}
+        </div></div>`).join('');
+}
+
+// ===== ゲーム =====
+function gameHref(g) {
+  return g.type === 'url' ? g.value : 'shortcuts://run-shortcut?name=' + encodeURIComponent(g.value);
+}
+function renderGames() {
+  $('#gamelist').innerHTML =
+    `<button class="card game press" data-go="memory"><span class="em">🃏</span><span class="nm">絵合わせ</span><span style="font-size:40px">▶️</span></button>` +
+    S.games.map((g) => `<a class="card game press" href="${esc(gameHref(g))}"><span class="em">${esc(g.emoji || '🎮')}</span>
+      <span class="nm">${esc(g.name)}</span><span style="font-size:40px">▶️</span></a>`).join('');
+}
+
+// 絵合わせ（神経衰弱）
+let cards = [], tries = 0, busy = false;
+function newGame() {
+  const set = ['🍎', '🐶', '🌸', '🚗', '⭐️', '🍙'];
+  cards = [...set, ...set].map((e) => ({ e, up: false, ok: false })).sort(() => Math.random() - 0.5);
+  tries = 0; busy = false; drawGame();
+}
+function drawGame() {
+  $('#memgrid').innerHTML = cards.map((c, i) =>
+    `<button class="mc ${c.ok ? 'ok' : c.up ? 'up' : ''}" data-i="${i}">${c.up || c.ok ? c.e : '?'}</button>`).join('');
+  $('#memtries').textContent = `めくった回数：${tries}`;
+  if (cards.every((c) => c.ok)) {
+    showModal(`🎉 よくできました！<br>${tries}回でクリア`, { yesText: 'もういちど', noText: 'おわる', onYes: newGame, onNo: () => go('games') });
+  }
+}
+$('#memgrid').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-i]'); if (!b || busy) return;
+  const c = cards[+b.dataset.i]; if (c.up || c.ok) return;
+  c.up = true;
+  const open = cards.filter((x) => x.up && !x.ok);
+  if (open.length === 2) {
+    tries++;
+    if (open[0].e === open[1].e) { open.forEach((x) => { x.ok = true; x.up = false; }); }
+    else { busy = true; setTimeout(() => { open.forEach((x) => (x.up = false)); busy = false; drawGame(); }, 1200); }
+  }
+  drawGame();
+});
+
+// ===== ライト =====
+let lightStream = null, lightOn = false;
+function renderLight() { lightOn = false; updateLightBtn(); $('#lightnote').textContent = ''; }
+function updateLightBtn() {
+  $('#lightbtn').className = 'bigcircle press ' + (lightOn ? '' : 'gray');
+  $('#lightbtn').style.background = lightOn ? '#ffd60a' : '';
+  $('#lightbtn').style.color = lightOn ? '#000' : '#fff';
+  $('#lightlabel').textContent = lightOn ? 'けす' : 'つける';
+}
+async function lightOnFn() {
+  try {
+    lightStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const track = lightStream.getVideoTracks()[0];
+    const caps = track.getCapabilities ? track.getCapabilities() : {};
+    if (!caps.torch) throw new Error('no torch');
+    await track.applyConstraints({ advanced: [{ torch: true }] });
+    lightOn = true; updateLightBtn();
+  } catch (e) {
+    stopStream(lightStream); lightStream = null;
+    // カメラのライトが使えない時は、画面を真っ白にして明かりにする
+    $('#screenlight').classList.add('on');
+  }
+}
+function lightOff() { stopStream(lightStream); lightStream = null; lightOn = false; updateLightBtn(); $('#screenlight').classList.remove('on'); }
+function stopStream(s) { if (s) s.getTracks().forEach((t) => t.stop()); }
+$('#lightbtn').addEventListener('click', () => (lightOn ? lightOff() : lightOnFn()));
+$('#screenlightoff').addEventListener('click', lightOff);
+
+// ===== ルーペ =====
+let magStream = null, magTrack = null, magZoom = 2, magMin = 1, magMax = 8, magHW = false, magFrozen = false, magTorch = false;
+async function magStart() {
+  $('#magnote').textContent = ''; magFrozen = false; magTorch = false;
+  $('#magfreeze').textContent = '止めて見る';
+  try {
+    magStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    if (current !== 'magnifier') { stopStream(magStream); return; }
+    magTrack = magStream.getVideoTracks()[0];
+    const v = $('#magvideo'); v.srcObject = magStream; await v.play().catch(() => {});
+    const caps = magTrack.getCapabilities ? magTrack.getCapabilities() : {};
+    magHW = !!caps.zoom;
+    if (magHW) { magMin = caps.zoom.min; magMax = Math.min(caps.zoom.max, magMin * 10); } else { magMin = 1; magMax = 6; }
+    magZoom = magMin * 2;
+    $('#maglight').hidden = !caps.torch;
+    applyZoom();
+  } catch (e) {
+    $('#magnote').textContent = 'カメラが使えません。設定でカメラを許可してください。';
+  }
+}
+function magStop() { stopStream(magStream); magStream = null; magTrack = null; $('#magvideo').srcObject = null; }
+function applyZoom() {
+  magZoom = Math.max(magMin, Math.min(magMax, magZoom));
+  if (magHW) { magTrack.applyConstraints({ advanced: [{ zoom: magZoom }] }).catch(() => {}); $('#magvideo').style.transform = ''; }
+  else { $('#magvideo').style.transform = `scale(${magZoom})`; }
+  $('#magzoom').textContent = `${(magZoom / magMin).toFixed(1)} 倍`;
+}
+$('#magplus').addEventListener('click', () => { magZoom += magMin; applyZoom(); });
+$('#magminus').addEventListener('click', () => { magZoom -= magMin; applyZoom(); });
+$('#magfreeze').addEventListener('click', () => {
+  const v = $('#magvideo'); magFrozen = !magFrozen;
+  if (magFrozen) { v.pause(); $('#magfreeze').textContent = '動かす'; } else { v.play(); $('#magfreeze').textContent = '止めて見る'; }
+});
+$('#maglight').addEventListener('click', () => {
+  if (!magTrack) return; magTorch = !magTorch;
+  magTrack.applyConstraints({ advanced: [{ torch: magTorch }] }).catch(() => {});
+});
+
+// ===== こまったとき =====
+function renderHelp() {
+  $('#helpname').textContent = `${S.helperName || '家族'}に電話`;
+  const a = $('#helpcall');
+  if (S.helperPhone) { a.href = telHref(S.helperPhone); a.style.opacity = 1; } else { a.removeAttribute('href'); a.style.opacity = .4; }
+}
+document.querySelectorAll('[data-emergency]').forEach((b) => b.addEventListener('click', () => {
+  const n = b.dataset.emergency;
+  showModal(`${n}番に<br>電話しますか？`, { yesText: '電話する', href: 'tel:' + n });
+}));
+
+// ===== 確認ダイアログ =====
+function showModal(html, { yesText = 'はい', noText = 'やめる', href = null, onYes = null, onNo = null } = {}) {
+  $('#modaltext').innerHTML = html;
+  const yes = $('#modalyes'), no = $('#modalno');
+  yes.textContent = yesText; no.textContent = noText;
+  if (href) yes.href = href; else yes.removeAttribute('href');
+  yes.className = 'btn press ' + (href ? 'red' : 'blue');
+  const close = () => $('#modal').classList.remove('on');
+  yes.onclick = () => { close(); if (onYes) onYes(); };
+  no.onclick = () => { close(); if (onNo) onNo(); };
+  $('#modal').classList.add('on');
+}
+
+// ===== 暗証番号 =====
+let pinEntered = '';
+function pinReset() { pinEntered = ''; $('#pinmsg').textContent = ''; drawPin(); }
+function drawPin() { $('#pindots').textContent = '●'.repeat(pinEntered.length) + '○'.repeat(Math.max(0, S.pin.length - pinEntered.length)); }
+$('#keypad').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫']
+  .map((k) => (k ? `<button class="press" data-k="${k}">${k}</button>` : '<span></span>')).join('');
+$('#keypad').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-k]'); if (!b) return;
+  const k = b.dataset.k;
+  if (k === '⌫') pinEntered = pinEntered.slice(0, -1);
+  else {
+    pinEntered += k; $('#pinmsg').textContent = '';
+    if (pinEntered.length >= S.pin.length) {
+      if (pinEntered === S.pin) return go('admin');
+      $('#pinmsg').textContent = 'ちがいます'; pinEntered = '';
+    }
+  }
+  drawPin();
+});
+
+// ===== 管理画面 =====
+function renderAdmin() {
+  const c = S.contacts.map((p, i) => `<div class="card">
+      <div class="line">${p.photo ? `<img src="${p.photo}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">` : '<div style="width:48px;height:48px;border-radius:50%;background:#d7f5df"></div>'}
+        <button class="sbtn" data-act="photo" data-i="${i}">写真</button>
+        ${p.photo ? `<button class="sbtn" data-act="nophoto" data-i="${i}">写真を外す</button>` : ''}</div>
+      <div class="line"><input type="text" placeholder="表示名（例：太郎、病院）" value="${esc(p.name)}" data-bind="contacts.${i}.name"></div>
+      <div class="line"><input type="tel" placeholder="電話番号" value="${esc(p.phone)}" data-bind="contacts.${i}.phone"></div>
+      <div class="line"><label><input type="checkbox" ${p.facetime ? 'checked' : ''} data-bind="contacts.${i}.facetime"> 「顔を見て」(FaceTime) ボタンも出す</label></div>
+      <div class="line"><button class="sbtn" data-act="up" data-list="contacts" data-i="${i}">↑</button><button class="sbtn" data-act="down" data-list="contacts" data-i="${i}">↓</button>
+        <span style="flex:1"></span><button class="sbtn del" data-act="del" data-list="contacts" data-i="${i}">削除</button></div></div>`).join('');
+
+  const g = S.games.map((x, i) => `<div class="card">
+      <div class="line"><input type="text" style="width:70px" value="${esc(x.emoji)}" data-bind="games.${i}.emoji"><input type="text" placeholder="表示名（例：将棋）" value="${esc(x.name)}" data-bind="games.${i}.name"></div>
+      <div class="line"><select data-bind="games.${i}.type"><option value="shortcut" ${x.type !== 'url' ? 'selected' : ''}>ショートカット名</option><option value="url" ${x.type === 'url' ? 'selected' : ''}>URL</option></select></div>
+      <div class="line"><input type="text" autocapitalize="off" placeholder="${x.type === 'url' ? 'https://...' : 'ショートカットの名前（例：将棋を開く）'}" value="${esc(x.value)}" data-bind="games.${i}.value"></div>
+      <div class="line"><button class="sbtn" data-act="up" data-list="games" data-i="${i}">↑</button><button class="sbtn" data-act="down" data-list="games" data-i="${i}">↓</button>
+        <span style="flex:1"></span><button class="sbtn del" data-act="del" data-list="games" data-i="${i}">削除</button></div></div>`).join('');
+
+  const m = S.meds.map((x, i) => `<div class="card"><div class="line">
+      <input type="checkbox" ${x.enabled ? 'checked' : ''} data-bind="meds.${i}.enabled">
+      <input type="text" value="${esc(x.label)}" data-bind="meds.${i}.label">
+      <input type="time" style="width:120px" value="${esc(x.time)}" data-bind="meds.${i}.time">
+      <button class="sbtn del" data-act="del" data-list="meds" data-i="${i}">削除</button></div></div>`).join('');
+
+  $('#adminbody').innerHTML = `
+    <h2>でんわ（よく掛ける相手）</h2>${c}
+    <button class="pbtn" data-act="addcontact">＋ 連絡先を追加</button>
+
+    <h2>「こまったとき」の連絡先</h2>
+    <div class="card"><div class="line"><input type="text" placeholder="呼び名（例：太郎）" value="${esc(S.helperName)}" data-bind="helperName"></div>
+      <div class="line"><input type="tel" placeholder="電話番号" value="${esc(S.helperPhone)}" data-bind="helperPhone"></div></div>
+
+    <h2>ゲーム</h2>${g}
+    <button class="pbtn" data-act="addgame">＋ ゲームを追加</button>
+    <p class="note">ショートカットApp ＞ ＋ ＞「Appを開く」でゲームを選び、名前を付けて保存。その名前をここに正確に入力します。</p>
+
+    <h2>おくすり（ホームに「飲んだ」ボタンを表示）</h2>${m}
+    <button class="pbtn" data-act="addmed">＋ おくすりを追加</button>
+    <p class="note">音で知らせたい時は、時計Appのアラームにラベル（例：朝のおくすり）を付けて設定してください。</p>
+
+    <h2>文字の大きさ：${Number(S.scale).toFixed(1)}倍</h2>
+    <div class="card"><input type="range" min="0.8" max="1.4" step="0.1" value="${S.scale}" data-bind="scale" style="width:100%"></div>
+
+    <h2>管理用の暗証番号</h2>
+    <div class="card"><div class="line"><input type="tel" id="newpin" placeholder="新しい暗証番号（数字4〜8桁）"><button class="sbtn" data-act="pin">変更</button></div>
+      <p class="note">ホームの時計を3秒長押しで、この画面が開きます。初期値 0000 は必ず変更してください。</p></div>
+
+    <h2>バックアップ・引っ越し</h2>
+    <div class="card">
+      <div class="line"><button class="sbtn" data-act="export">ファイルに書き出す</button><button class="sbtn" data-act="import">ファイルから読み込む</button></div>
+      <p class="note">あなたのiPhoneで設定を作って書き出し → AirDrop等でお父さんのiPhoneへ送り →「ファイルから読み込む」でも設定できます。</p></div>
+
+    <h2>iOSのアップデート</h2>
+    <p class="note">Webアプリからは実行できません。設定 ＞ 一般 ＞ ソフトウェアアップデート ＞ 自動アップデートを全部オンにしておけば、夜間の充電中に自動で入ります。手動で選ぶ時は FaceTime の画面共有で遠隔操作してください。</p>
+    <div style="height:40px"></div>`;
+}
+function setPath(path, val) {
+  const keys = path.split('.'); let o = S;
+  for (let i = 0; i < keys.length - 1; i++) o = o[keys[i]];
+  o[keys[keys.length - 1]] = val;
+}
+$('#adminbody').addEventListener('change', (e) => {
+  const el = e.target.closest('[data-bind]'); if (!el) return;
+  const val = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
+  setPath(el.dataset.bind, val); save();
+  if (el.type === 'range' || el.tagName === 'SELECT') renderAdmin();
+});
+let photoTarget = -1;
+$('#adminbody').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const i = +b.dataset.i, list = b.dataset.list && S[b.dataset.list];
+  switch (b.dataset.act) {
+    case 'addcontact': S.contacts.push({ id: uid(), name: '', phone: '', photo: '', facetime: false }); break;
+    case 'addgame': S.games.push({ id: uid(), name: '', emoji: '🎮', type: 'shortcut', value: '' }); break;
+    case 'addmed': S.meds.push({ id: uid(), label: 'おくすり', time: '12:00', enabled: true }); break;
+    case 'del': if (!confirm('削除しますか？')) return; list.splice(i, 1); break;
+    case 'up': if (i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]]; break;
+    case 'down': if (i < list.length - 1) [list[i + 1], list[i]] = [list[i], list[i + 1]]; break;
+    case 'nophoto': S.contacts[i].photo = ''; break;
+    case 'photo': photoTarget = i; $('#photoinput').value = ''; $('#photoinput').click(); return;
+    case 'pin': {
+      const v = $('#newpin').value.trim();
+      if (!/^\d{4,8}$/.test(v)) { alert('数字4〜8桁で入力してください'); return; }
+      S.pin = v; save(); alert('暗証番号を変更しました'); return;
+    }
+    case 'export': exportSettings(); return;
+    case 'import': $('#importinput').value = ''; $('#importinput').click(); return;
+  }
+  save(); renderAdmin();
+});
+// 写真は小さく縮めて保存
+$('#photoinput').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; if (!file || photoTarget < 0) return;
+  const img = await createImageBitmap(file).catch(() => null);
+  if (!img) { alert('写真を読み込めませんでした'); return; }
+  const size = 240, side = Math.min(img.width, img.height);
+  const cv = document.createElement('canvas'); cv.width = cv.height = size;
+  cv.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+  S.contacts[photoTarget].photo = cv.toDataURL('image/jpeg', 0.75);
+  save(); renderAdmin();
+});
+function exportSettings() {
+  const blob = new Blob([JSON.stringify(S)], { type: 'application/json' });
+  const file = new File([blob], `kantan-home-${todayStr()}.json`, { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file], title: 'かんたんホーム設定' }).catch(() => {});
+  } else {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+  }
+}
+$('#importinput').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data.contacts)) throw new Error();
+    if (!confirm('いまの設定を、このファイルの内容で置き換えますか？')) return;
+    S = { ...structuredClone(DEFAULTS), ...data }; save(); renderAdmin(); alert('読み込みました');
+  } catch (err) { alert('このファイルは読み込めません'); }
+});
+
+// ===== オフラインでも開けるように =====
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
