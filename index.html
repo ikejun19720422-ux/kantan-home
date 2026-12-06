@@ -75,8 +75,9 @@
     align-items: center; justify-content: center; font-size: calc(44px * var(--s)); font-weight: 900; color: #fff; }
   #screenlight { position: fixed; inset: 0; background: #fff; display: none; z-index: 50; align-items: flex-end; justify-content: center; padding-bottom: 60px; }
   #screenlight.on { display: flex; }
-  #magbox { position: relative; width: 100%; height: 58vh; overflow: hidden; border-radius: 20px; background: #000; }
-  #magvideo { width: 100%; height: 100%; object-fit: cover; transform-origin: center; }
+  .herebig { font-size: 110px; text-align: center; line-height: 1.1; margin-top: 10px; }
+  .status { text-align: center; line-height: 1.6; margin: 14px 0; }
+  .steps { line-height: 1.7; }
 
   /* モーダル */
   #modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; z-index: 100; align-items: center; justify-content: center; padding: 20px; }
@@ -115,7 +116,7 @@
     <button class="tile green press" data-go="contacts"><span class="ic">📞</span>でんわ</button>
     <button class="tile blue press" data-go="games"><span class="ic">🎮</span>ゲーム</button>
     <button class="tile orange press" data-go="light"><span class="ic">🔦</span>ライト</button>
-    <button class="tile purple press" data-go="magnifier"><span class="ic">🔍</span>ルーペ</button>
+    <button class="tile teal press" data-go="here" style="font-size:min(calc(28px * var(--s)), 6.6vw);white-space:nowrap"><span class="ic">📍</span>ここにいます</button>
   </div>
   <button class="wide red press" data-go="help"><span class="ic">🙋</span>こまったとき</button>
 </section>
@@ -147,20 +148,18 @@
 </section>
 <div id="screenlight"><button class="btn gray press" style="max-width:300px" id="screenlightoff">けす</button></div>
 
-<!-- ルーペ -->
-<section class="screen" id="magnifier">
-  <div class="head"><button class="back press">‹ もどる</button><h1>ルーペ</h1></div>
-  <div id="magbox"><video id="magvideo" playsinline muted autoplay></video></div>
-  <div class="f28 bold" style="text-align:center;margin:10px 0" id="magzoom"></div>
-  <div class="row2" style="margin-bottom:12px">
-    <button class="btn gray press" id="magminus">−</button>
-    <button class="btn purple press" id="magplus">＋</button>
+<!-- ここにいます -->
+<section class="screen" id="here">
+  <div class="head"><button class="back press">‹ もどる</button><h1>ここにいます</h1></div>
+  <div class="herebig">📍</div>
+  <div class="card">
+    <div class="f24 bold status" id="herestatus"></div>
+    <div class="f20 sub" style="text-align:center" id="hereto"></div>
   </div>
-  <div class="row2">
-    <button class="btn blue press" id="magfreeze">止めて見る</button>
-    <button class="btn orange press" id="maglight" hidden>ライト</button>
+  <a class="wide teal press" id="heresend" style="opacity:.4"><span class="ic">✉️</span>メッセージを送る</a>
+  <div class="card f20 steps" id="herehelp">
+    次の画面で、右下の<b>「↑」ボタン</b>をおすと送られます。
   </div>
-  <div class="f20 sub" style="text-align:center;margin-top:10px" id="magnote"></div>
 </section>
 
 <!-- こまったとき -->
@@ -200,6 +199,7 @@
 
 <input type="file" id="photoinput" accept="image/*" hidden>
 <input type="file" id="importinput" accept="application/json,.json,.txt" hidden>
+<input type="file" id="vcfinput" accept=".vcf,text/vcard,text/x-vcard" hidden>
 
 <script>
 'use strict';
@@ -213,6 +213,10 @@ const DEFAULTS = {
     { id: uid(), label: '夜のおくすり', time: '19:00', enabled: false },
   ],
   helperName: '息子', helperPhone: '', pin: '0000', scale: 1,
+  selfName: '父',          // 「ここにいます」のメッセージの名乗り
+  photos: {},              // 電話番号 → 顔写真（電話帳を取り込み直しても残る）
+  hereTo: [],              // 「ここにいます」の送り先（連絡先のid）
+  hereHelper: true,        // 「こまったとき」の相手にも送る
   taken: { date: '', ids: [] },
 };
 function load() {
@@ -220,6 +224,8 @@ function load() {
   return structuredClone(DEFAULTS);
 }
 let S = load();
+// 旧版の写真（連絡先に直接保存）を、電話番号ひもづけに移す
+S.contacts.forEach((c) => { if (c.photo) { if (c.phone) S.photos[phoneKey(c.phone)] = c.photo; delete c.photo; } });
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { alert('保存できませんでした（写真が多すぎる可能性があります）'); } applyScale(); }
 function applyScale() { document.documentElement.style.setProperty('--s', S.scale); }
 applyScale();
@@ -231,10 +237,10 @@ const ftHref = (p) => 'facetime:' + String(p).replace(/[^0-9+]/g, '');
 
 // ===== 画面切り替え =====
 let current = 'home';
-const onLeave = { light: () => lightOff(), magnifier: () => magStop() };
+const onLeave = { light: () => lightOff(), here: () => hereStop() };
 const onEnter = {
   home: renderHome, contacts: renderContacts, games: renderGames, memory: newGame,
-  light: renderLight, magnifier: magStart, help: renderHelp, pin: pinReset, admin: renderAdmin,
+  light: renderLight, here: hereStart, help: renderHelp, pin: pinReset, admin: renderAdmin,
 };
 function go(id) {
   if (onLeave[current]) onLeave[current]();
@@ -290,13 +296,22 @@ clock.addEventListener('pointerdown', () => { lpTimer = setTimeout(() => go('pin
 clock.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ===== でんわ =====
+// 電話番号を比べやすい形に（+81 90-… → 090…）
+function phoneKey(p) {
+  let d = String(p || '').replace(/[^0-9+]/g, '');
+  if (d.startsWith('+81')) d = '0' + d.slice(3);
+  return d.replace(/\+/g, '');
+}
+function photoOf(c) { return S.photos[phoneKey(c.phone)] || c.vphoto || ''; }
 function avatar(c) {
-  return c.photo ? `<img class="avatar" src="${c.photo}" alt="">` : `<div class="avatar">${esc((c.name || '?').slice(0, 1))}</div>`;
+  const photo = photoOf(c);
+  return photo ? `<img class="avatar" src="${photo}" alt="">` : `<div class="avatar">${esc((c.name || '?').slice(0, 1))}</div>`;
 }
 function renderContacts() {
-  $('#contactlist').innerHTML = S.contacts.length === 0
+  const list = S.contacts.filter((c) => c.show !== false && c.phone);
+  $('#contactlist').innerHTML = list.length === 0
     ? '<div class="card f24" style="text-align:center;line-height:1.6">電話帳がまだ空です。<br>ご家族に登録してもらってください。</div>'
-    : S.contacts.map((c) => `<div class="card">
+    : list.map((c) => `<div class="card">
         <div class="person">${avatar(c)}<div class="f32 bold">${esc(c.name)}</div></div>
         <div class="row2">
           <a class="btn green press" href="${telHref(c.phone)}">📞 電話する</a>
@@ -371,43 +386,53 @@ function stopStream(s) { if (s) s.getTracks().forEach((t) => t.stop()); }
 $('#lightbtn').addEventListener('click', () => (lightOn ? lightOff() : lightOnFn()));
 $('#screenlightoff').addEventListener('click', lightOff);
 
-// ===== ルーペ =====
-let magStream = null, magTrack = null, magZoom = 2, magMin = 1, magMax = 8, magHW = false, magFrozen = false, magTorch = false;
-async function magStart() {
-  $('#magnote').textContent = ''; magFrozen = false; magTorch = false;
-  $('#magfreeze').textContent = '止めて見る';
-  try {
-    magStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
-    if (current !== 'magnifier') { stopStream(magStream); return; }
-    magTrack = magStream.getVideoTracks()[0];
-    const v = $('#magvideo'); v.srcObject = magStream; await v.play().catch(() => {});
-    const caps = magTrack.getCapabilities ? magTrack.getCapabilities() : {};
-    magHW = !!caps.zoom;
-    if (magHW) { magMin = caps.zoom.min; magMax = Math.min(caps.zoom.max, magMin * 10); } else { magMin = 1; magMax = 6; }
-    magZoom = magMin * 2;
-    $('#maglight').hidden = !caps.torch;
-    applyZoom();
-  } catch (e) {
-    $('#magnote').textContent = 'カメラが使えません。設定でカメラを許可してください。';
+// ===== ここにいます（いまの場所をメッセージで送る） =====
+let hereWatch = 0;
+function hereRecipients() {
+  const nums = S.contacts.filter((c) => S.hereTo.includes(c.id) && c.phone).map((c) => ({ name: c.name, phone: c.phone }));
+  if (S.hereHelper && S.helperPhone && !nums.some((n) => phoneKey(n.phone) === phoneKey(S.helperPhone))) {
+    nums.unshift({ name: S.helperName, phone: S.helperPhone });
   }
+  return nums;
 }
-function magStop() { stopStream(magStream); magStream = null; magTrack = null; $('#magvideo').srcObject = null; }
-function applyZoom() {
-  magZoom = Math.max(magMin, Math.min(magMax, magZoom));
-  if (magHW) { magTrack.applyConstraints({ advanced: [{ zoom: magZoom }] }).catch(() => {}); $('#magvideo').style.transform = ''; }
-  else { $('#magvideo').style.transform = `scale(${magZoom})`; }
-  $('#magzoom').textContent = `${(magZoom / magMin).toFixed(1)} 倍`;
+function smsHref(phones, body) {
+  const list = phones.map((p) => String(p).replace(/[^0-9+]/g, ''));
+  const b = encodeURIComponent(body);
+  return list.length === 1 ? `sms:${list[0]}&body=${b}` : `sms:/open?addresses=${list.join(',')}&body=${b}`;
 }
-$('#magplus').addEventListener('click', () => { magZoom += magMin; applyZoom(); });
-$('#magminus').addEventListener('click', () => { magZoom -= magMin; applyZoom(); });
-$('#magfreeze').addEventListener('click', () => {
-  const v = $('#magvideo'); magFrozen = !magFrozen;
-  if (magFrozen) { v.pause(); $('#magfreeze').textContent = '動かす'; } else { v.play(); $('#magfreeze').textContent = '止めて見る'; }
-});
-$('#maglight').addEventListener('click', () => {
-  if (!magTrack) return; magTorch = !magTorch;
-  magTrack.applyConstraints({ advanced: [{ torch: magTorch }] }).catch(() => {});
-});
+function hereMessage(pos) {
+  const d = new Date();
+  const when = `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${pad(d.getMinutes())}`;
+  let msg = `【かんたんホーム】${S.selfName || ''}です。いまここにいます（${when}）`;
+  if (pos) {
+    const { latitude: la, longitude: lo } = pos.coords;
+    msg += `\nhttps://maps.apple.com/?ll=${la.toFixed(6)},${lo.toFixed(6)}&q=${encodeURIComponent((S.selfName || '') + 'の場所')}`;
+  } else {
+    msg += '\n（場所はわかりませんでした。電話してください）';
+  }
+  return msg;
+}
+function hereReady(pos) {
+  const to = hereRecipients();
+  const a = $('#heresend');
+  a.href = smsHref(to.map((t) => t.phone), hereMessage(pos));
+  a.style.opacity = 1;
+  $('#herestatus').textContent = pos ? '場所がわかりました' : '場所がわかりませんでした';
+}
+function hereStart() {
+  const to = hereRecipients();
+  const a = $('#heresend'); a.removeAttribute('href'); a.style.opacity = .4;
+  $('#hereto').textContent = to.length ? '送る相手：' + to.map((t) => t.name).join('、') : '';
+  if (!to.length) { $('#herestatus').textContent = '送る相手が登録されていません。ご家族に登録してもらってください。'; return; }
+  $('#herestatus').textContent = 'いまの場所を調べています…';
+  if (!navigator.geolocation) return hereReady(null);
+  const id = ++hereWatch;
+  navigator.geolocation.getCurrentPosition(
+    (pos) => { if (id === hereWatch && current === 'here') hereReady(pos); },
+    () => { if (id === hereWatch && current === 'here') hereReady(null); },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+}
+function hereStop() { hereWatch++; }
 
 // ===== こまったとき =====
 function renderHelp() {
@@ -455,15 +480,24 @@ $('#keypad').addEventListener('click', (e) => {
 
 // ===== 管理画面 =====
 function renderAdmin() {
-  const c = S.contacts.map((p, i) => `<div class="card">
-      <div class="line">${p.photo ? `<img src="${p.photo}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">` : '<div style="width:48px;height:48px;border-radius:50%;background:#d7f5df"></div>'}
-        <button class="sbtn" data-act="photo" data-i="${i}">写真</button>
-        ${p.photo ? `<button class="sbtn" data-act="nophoto" data-i="${i}">写真を外す</button>` : ''}</div>
+  const thumb = (src) => src ? `<img src="${src}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">`
+    : '<div style="width:48px;height:48px;border-radius:50%;background:#d7f5df"></div>';
+  const c = S.contacts.map((p, i) => {
+    const multi = (p.phones || []).length > 1;
+    return `<div class="card">
+      <div class="line">${thumb(photoOf(p))}
+        <button class="sbtn" data-act="photo" data-i="${i}">顔写真</button>
+        ${S.photos[phoneKey(p.phone)] ? `<button class="sbtn" data-act="nophoto" data-i="${i}">外す</button>` : ''}
+        <span style="flex:1"></span><label><input type="checkbox" ${p.show !== false ? 'checked' : ''} data-bind="contacts.${i}.show"> 表示</label></div>
       <div class="line"><input type="text" placeholder="表示名（例：太郎、病院）" value="${esc(p.name)}" data-bind="contacts.${i}.name"></div>
-      <div class="line"><input type="tel" placeholder="電話番号" value="${esc(p.phone)}" data-bind="contacts.${i}.phone"></div>
+      <div class="line">${multi
+        ? `<select data-bind="contacts.${i}.phone">${p.phones.map((n) => `<option value="${esc(n)}" ${n === p.phone ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`
+        : `<input type="tel" placeholder="電話番号" value="${esc(p.phone)}" data-bind="contacts.${i}.phone">`}</div>
       <div class="line"><label><input type="checkbox" ${p.facetime ? 'checked' : ''} data-bind="contacts.${i}.facetime"> 「顔を見て」(FaceTime) ボタンも出す</label></div>
+      <div class="line"><label><input type="checkbox" ${S.hereTo.includes(p.id) ? 'checked' : ''} data-here="${p.id}"> 「ここにいます」を送る相手</label></div>
       <div class="line"><button class="sbtn" data-act="up" data-list="contacts" data-i="${i}">↑</button><button class="sbtn" data-act="down" data-list="contacts" data-i="${i}">↓</button>
-        <span style="flex:1"></span><button class="sbtn del" data-act="del" data-list="contacts" data-i="${i}">削除</button></div></div>`).join('');
+        <span style="flex:1"></span><button class="sbtn del" data-act="del" data-list="contacts" data-i="${i}">削除</button></div></div>`;
+  }).join('');
 
   const g = S.games.map((x, i) => `<div class="card">
       <div class="line"><input type="text" style="width:70px" value="${esc(x.emoji)}" data-bind="games.${i}.emoji"><input type="text" placeholder="表示名（例：将棋）" value="${esc(x.name)}" data-bind="games.${i}.name"></div>
@@ -479,8 +513,24 @@ function renderAdmin() {
       <button class="sbtn del" data-act="del" data-list="meds" data-i="${i}">削除</button></div></div>`).join('');
 
   $('#adminbody').innerHTML = `
-    <h2>でんわ（よく掛ける相手）</h2>${c}
-    <button class="pbtn" data-act="addcontact">＋ 連絡先を追加</button>
+    <h2>でんわ</h2>
+    <div class="card">
+      <div class="line"><button class="pbtn" data-act="vcf">📇 iPhoneの電話帳を取り込む</button></div>
+      ${'contacts' in navigator && navigator.contacts.select ? '<div class="line"><button class="sbtn" data-act="picker">電話帳から選んで取り込む</button></div>' : ''}
+      <p class="note">連絡先App ＞ 左上「リスト」＞ 取り込みたいリストを長押し ＞「書き出す」＞「"ファイル"に保存」。そのあと上のボタンで、保存したファイルを選びます。<br>
+      家族やよく掛ける人だけの新しいリストを作って書き出すのがおすすめです。取り込み直すと、同じ電話番号の人は名前や番号が新しくなり、顔写真・表示・並び順はそのまま残ります。</p>
+    </div>
+    ${c}
+    <button class="sbtn" data-act="addcontact">＋ 手で追加</button>
+    <p class="note">「顔写真」で登録した写真は電話番号にひもづけて保存されます。電話帳に写真がある人は自動でその写真が使われます。</p>
+
+    <h2>「ここにいます」</h2>
+    <div class="card">
+      <div class="line"><span style="white-space:nowrap">名乗り</span><input type="text" placeholder="例：父" value="${esc(S.selfName)}" data-bind="selfName"></div>
+      <div class="line"><label><input type="checkbox" ${S.hereHelper ? 'checked' : ''} data-bind="hereHelper"> 「こまったとき」の相手（${esc(S.helperName)}）にも送る</label></div>
+      <p class="note">送る相手は、上の電話帳で「ここにいます を送る相手」にチェックした人です。「探す」Appの共有相手の一覧はWebアプリからは読めないので、「探す」で位置を共有している家族と同じ人を選んでください。<br>
+      押すといまの場所（地図のリンク）を入れたメッセージができあがり、メッセージAppでお父さんが「↑」を押すと送られます。</p>
+    </div>
 
     <h2>「こまったとき」の連絡先</h2>
     <div class="card"><div class="line"><input type="text" placeholder="呼び名（例：太郎）" value="${esc(S.helperName)}" data-bind="helperName"></div>
@@ -488,7 +538,14 @@ function renderAdmin() {
 
     <h2>ゲーム</h2>${g}
     <button class="pbtn" data-act="addgame">＋ ゲームを追加</button>
-    <p class="note">ショートカットApp ＞ ＋ ＞「Appを開く」でゲームを選び、名前を付けて保存。その名前をここに正確に入力します。</p>
+    <div class="card" style="margin-top:10px">
+      <p class="note" style="margin-top:0">インストール済みのゲームの登録方法（1本につき1回だけ）：<br>
+      ① 下のボタンでショートカットAppを開く<br>
+      ② 「アクションを追加」＞「Appを開く」＞「App」をタップしてゲームを選ぶ<br>
+      ③ 上の名前をタップし「将棋を開く」など名前を付けて「完了」<br>
+      ④ ここで「＋ ゲームを追加」し、その名前を正確に入力</p>
+      <a class="sbtn" style="display:inline-block" href="shortcuts://create-shortcut">ショートカットAppで作る</a>
+    </div>
 
     <h2>おくすり（ホームに「飲んだ」ボタンを表示）</h2>${m}
     <button class="pbtn" data-act="addmed">＋ おくすりを追加</button>
@@ -516,24 +573,34 @@ function setPath(path, val) {
   o[keys[keys.length - 1]] = val;
 }
 $('#adminbody').addEventListener('change', (e) => {
+  const h = e.target.closest('[data-here]');
+  if (h) {
+    S.hereTo = S.hereTo.filter((x) => x !== h.dataset.here);
+    if (h.checked) S.hereTo.push(h.dataset.here);
+    return save();
+  }
   const el = e.target.closest('[data-bind]'); if (!el) return;
   const val = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
   setPath(el.dataset.bind, val); save();
-  if (el.type === 'range' || el.tagName === 'SELECT') renderAdmin();
+  if (el.type === 'range' || el.tagName === 'SELECT' || el.dataset.bind === 'helperName') renderAdmin();
 });
 let photoTarget = -1;
 $('#adminbody').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const i = +b.dataset.i, list = b.dataset.list && S[b.dataset.list];
   switch (b.dataset.act) {
-    case 'addcontact': S.contacts.push({ id: uid(), name: '', phone: '', photo: '', facetime: false }); break;
+    case 'addcontact': S.contacts.push({ id: uid(), name: '', phone: '', phones: [], facetime: false, show: true }); break;
+    case 'vcf': $('#vcfinput').value = ''; $('#vcfinput').click(); return;
+    case 'picker': pickContacts(); return;
     case 'addgame': S.games.push({ id: uid(), name: '', emoji: '🎮', type: 'shortcut', value: '' }); break;
     case 'addmed': S.meds.push({ id: uid(), label: 'おくすり', time: '12:00', enabled: true }); break;
     case 'del': if (!confirm('削除しますか？')) return; list.splice(i, 1); break;
     case 'up': if (i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]]; break;
     case 'down': if (i < list.length - 1) [list[i + 1], list[i]] = [list[i], list[i + 1]]; break;
-    case 'nophoto': S.contacts[i].photo = ''; break;
-    case 'photo': photoTarget = i; $('#photoinput').value = ''; $('#photoinput').click(); return;
+    case 'nophoto': delete S.photos[phoneKey(S.contacts[i].phone)]; break;
+    case 'photo':
+      if (!S.contacts[i].phone) { alert('先に電話番号を入れてください'); return; }
+      photoTarget = i; $('#photoinput').value = ''; $('#photoinput').click(); return;
     case 'pin': {
       const v = $('#newpin').value.trim();
       if (!/^\d{4,8}$/.test(v)) { alert('数字4〜8桁で入力してください'); return; }
@@ -547,14 +614,104 @@ $('#adminbody').addEventListener('click', (e) => {
 // 写真は小さく縮めて保存
 $('#photoinput').addEventListener('change', async (e) => {
   const file = e.target.files[0]; if (!file || photoTarget < 0) return;
-  const img = await createImageBitmap(file).catch(() => null);
-  if (!img) { alert('写真を読み込めませんでした'); return; }
-  const size = 240, side = Math.min(img.width, img.height);
-  const cv = document.createElement('canvas'); cv.width = cv.height = size;
-  cv.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
-  S.contacts[photoTarget].photo = cv.toDataURL('image/jpeg', 0.75);
+  const url = URL.createObjectURL(file);
+  const small = await shrinkImage(url, 240);
+  URL.revokeObjectURL(url);
+  if (!small) { alert('写真を読み込めませんでした'); return; }
+  S.photos[phoneKey(S.contacts[photoTarget].phone)] = small;
   save(); renderAdmin();
 });
+// 画像を正方形に切り抜いて小さくする
+function shrinkImage(src, size = 160) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const cv = document.createElement('canvas'); cv.width = cv.height = size;
+      cv.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+      resolve(cv.toDataURL('image/jpeg', 0.75));
+    };
+    img.onerror = () => resolve('');
+    img.src = src;
+  });
+}
+
+// ===== 電話帳（vCard）の取り込み =====
+function vUnescape(t) { return t.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').trim(); }
+function parseVCards(text) {
+  text = text.replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '');   // 折り返し行をつなぐ
+  const cards = []; let cur = null;
+  for (const line of text.split('\n')) {
+    if (/^BEGIN:VCARD/i.test(line)) { cur = { fn: '', n: '', tels: [], photo: '' }; continue; }
+    if (/^END:VCARD/i.test(line)) { if (cur) cards.push(cur); cur = null; continue; }
+    if (!cur) continue;
+    const idx = line.indexOf(':'); if (idx < 0) continue;
+    const head = line.slice(0, idx), val = line.slice(idx + 1);
+    const parts = head.split(';');
+    const prop = parts[0].replace(/^item\d+\./i, '').toUpperCase();
+    const params = parts.slice(1).join(';').toUpperCase();
+    if (prop === 'FN') cur.fn = vUnescape(val);
+    else if (prop === 'N') { const [fam = '', giv = ''] = val.split(';'); cur.n = vUnescape(`${fam} ${giv}`); }
+    else if (prop === 'TEL') { const num = val.replace(/^tel:/i, '').trim(); if (num) cur.tels.push({ num, mobile: /CELL|IPHONE|MOBILE/.test(params) }); }
+    else if (prop === 'PHOTO') {
+      if (/^data:image/i.test(val)) cur.photo = val.replace(/\s/g, '');
+      else if (/ENCODING=B/.test(params)) {
+        const t = /TYPE=([A-Z]+)/.exec(params);
+        cur.photo = `data:image/${t ? t[1].toLowerCase() : 'jpeg'};base64,${val.replace(/\s/g, '')}`;
+      }
+    }
+  }
+  return cards;
+}
+async function importContacts(cards) {
+  let added = 0, updated = 0;
+  const withTel = cards.filter((v) => v.tels.length);
+  const defaultShow = withTel.length <= 20;
+  for (const v of withTel) {
+    const name = v.fn || v.n || '（名前なし）';
+    const phones = [...new Set(v.tels.map((t) => t.num))];
+    const main = (v.tels.find((t) => t.mobile) || v.tels[0]).num;
+    const keys = phones.map(phoneKey);
+    const ex = S.contacts.find((c) => keys.includes(phoneKey(c.phone)) || (c.phones || []).some((p) => keys.includes(phoneKey(p))));
+    const show = ex ? ex.show !== false : defaultShow;
+    // 容量節約のため、電話帳の写真は「表示」する人だけ保存
+    const vphoto = v.photo && show ? await shrinkImage(v.photo) : '';
+    if (ex) {
+      ex.name = name; ex.phones = phones;
+      if (!keys.includes(phoneKey(ex.phone))) ex.phone = main;
+      if (vphoto) ex.vphoto = vphoto;
+      updated++;
+    } else {
+      S.contacts.push({ id: uid(), name, phone: main, phones, vphoto, facetime: false, show });
+      added++;
+    }
+  }
+  save(); renderAdmin();
+  alert(`${added}人を追加、${updated}人を更新しました。` + (defaultShow || !added ? ''
+    : '\n人数が多いので、新しく追加した人は「表示」がオフです。でんわ画面に出したい人だけ「表示」をオンにしてから、もう一度取り込むと電話帳の顔写真も入ります。'));
+}
+$('#vcfinput').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const cards = parseVCards(await file.text());
+  if (!cards.length) { alert('電話帳のファイル（.vcf）ではないようです'); return; }
+  importContacts(cards);
+});
+// 対応している端末だけ：電話帳から直接選ぶ
+async function pickContacts() {
+  try {
+    const props = ['name', 'tel'];
+    const supported = navigator.contacts.getProperties ? await navigator.contacts.getProperties() : props;
+    if (supported.includes('icon')) props.push('icon');
+    const res = await navigator.contacts.select(props, { multiple: true });
+    const cards = await Promise.all(res.map(async (r) => {
+      let photo = '';
+      if (r.icon && r.icon[0]) photo = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => ok(''); fr.readAsDataURL(r.icon[0]); });
+      return { fn: (r.name || [])[0] || '', n: '', tels: (r.tel || []).map((num) => ({ num, mobile: false })), photo };
+    }));
+    importContacts(cards);
+  } catch (err) { /* キャンセル */ }
+}
+
 function exportSettings() {
   const blob = new Blob([JSON.stringify(S)], { type: 'application/json' });
   const file = new File([blob], `kantan-home-${todayStr()}.json`, { type: 'application/json' });

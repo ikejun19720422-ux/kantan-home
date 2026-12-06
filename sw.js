@@ -1,5 +1,5 @@
 // 通信がなくても開けるように、アプリ本体を端末に保存します（設定や写真は送信しません）
-const CACHE = 'kantan-home-v1';
+const CACHE = 'kantan-home-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
